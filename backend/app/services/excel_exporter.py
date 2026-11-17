@@ -51,6 +51,16 @@ def _excel_number(value):
     return int(number) if number == number.to_integral_value() else float(number)
 
 
+def _optional_excel_number(value):
+    if value in (None, ""):
+        return None
+    try:
+        number = Decimal(str(value).replace(",", ""))
+    except InvalidOperation:
+        return None
+    return int(number) if number == number.to_integral_value() else float(number)
+
+
 def create_excel(table_rows: List[Dict], chart_rows: List[Dict]) -> BytesIO:
     output = BytesIO()
     table_df = pd.DataFrame(table_rows)
@@ -77,6 +87,7 @@ def create_food_excel(db, start, end, category="", company="", product=""):
     monthly = {}
     cleaned = defaultdict(lambda: defaultdict(int))
     cleaned_totals = defaultdict(int)
+    cleaned_prices = {}
     months = _month_labels(start, end)
     with TemporaryFile(mode="w+t", encoding="utf-8") as records:
         def collect(row):
@@ -95,6 +106,10 @@ def create_food_excel(db, start, end, category="", company="", product=""):
                         str(row.get("prdctIdntNo") or ""), product_name, specification)
             cleaned[identity][month] += amount
             cleaned_totals[month] += amount
+            price = _optional_excel_number(row.get("prdctUprc"))
+            previous = cleaned_prices.get(identity)
+            if price is not None and (previous is None or day >= previous[0]):
+                cleaned_prices[identity] = (day, price)
             records.write(json.dumps(row, ensure_ascii=False) + "\n")
 
         result = report(db, start, end, category, company, product, on_record=collect)
@@ -146,23 +161,31 @@ def create_food_excel(db, start, end, category="", company="", product=""):
                     sheet.set_column(1, 1, 26)
                     sheet.set_column(2, 2, 20, text_format)
                     sheet.set_column(3, 3, 48)
-                    sheet.set_column(4, 4, 38)
-                    sheet.set_column(5, 5 + len(months), 19, money_format)
+                    sheet.set_column(4, 5, 18, money_format)
+                    sheet.set_column(6, 6, 38)
+                    sheet.set_column(7, 7 + len(months), 19, money_format)
                     sheet.write(0, 0, "다수공급자계약 월별 매출 분석 (부가세 별도)", title_format)
                     sheet.write(1, 0, f"조회 기간: {start} ~ {end} | 계산 기준: 매출액 ÷ 1.1")
                     sheet.write(2, 0, "전체 합계")
-                    sheet.write_number(2, 5, _excluding_vat(gross_total), money_format)
-                    for offset, (month, _) in enumerate(months, 6):
+                    sheet.write_number(2, 7, _excluding_vat(gross_total), money_format)
+                    for offset, (month, _) in enumerate(months, 8):
                         sheet.write_number(2, offset, _excluding_vat(cleaned_totals[month]), money_format)
-                    sheet.write_row(3, 0, ["업체명", "세부품명", "물품식별번호", "제품명", "규격", "누계", *labels], header_format)
+                    sheet.write_row(3, 0, ["업체명", "세부품명", "물품식별번호", "제품명",
+                                           "판매가(-vat)", "MAS판매가", "규격", "누계", *labels], header_format)
                     portion = sorted_rows[first_row:first_row + max_data_rows]
                     for offset, (identity, amounts) in enumerate(portion, 4):
-                        for col, value in enumerate(identity):
+                        for col, value in enumerate(identity[:4]):
                             sheet.write_string(offset, col, value)
-                        sheet.write_number(offset, 5, _excluding_vat(sum(amounts.values())), money_format)
-                        for col, (month, _) in enumerate(months, 6):
+                        price_info = cleaned_prices.get(identity)
+                        if price_info is not None:
+                            mas_price = price_info[1]
+                            sheet.write_number(offset, 4, _excluding_vat(mas_price), money_format)
+                            sheet.write_number(offset, 5, mas_price, money_format)
+                        sheet.write_string(offset, 6, identity[4])
+                        sheet.write_number(offset, 7, _excluding_vat(sum(amounts.values())), money_format)
+                        for col, (month, _) in enumerate(months, 8):
                             sheet.write_number(offset, col, _excluding_vat(amounts.get(month, 0)), money_format)
-                    sheet.autofilter(3, 0, max(4, 3 + len(portion)), 5 + len(months))
+                    sheet.autofilter(3, 0, max(4, 3 + len(portion)), 7 + len(months))
                     sheet.freeze_panes(4, 0)
                 sheet_rows("월별집계", ["접수월","세부품명","납품요구 순액(원)"],
                            ([*k, v] for k, v in sorted(monthly.items())))
