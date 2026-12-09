@@ -57,19 +57,19 @@ class MonthlyCleanSalesTest(unittest.TestCase):
         self.assertEqual(sheet["A1"].value, "다수공급자계약 월별 매출 분석 (부가세 별도)")
         self.assertIn("20260701 ~ 20260731", sheet["A2"].value)
         self.assertIn("÷ 1.1", sheet["A2"].value)
-        self.assertEqual([sheet.cell(4, c).value for c in range(1, 10)],
+        self.assertEqual([sheet.cell(4, c).value for c in range(1, 12)],
                          ["업체명", "세부품명", "물품식별번호", "제품명", "판매가(-vat)",
-                          "MAS판매가", "규격", "누계", "7월"])
-        self.assertEqual([sheet.cell(5, c).value for c in range(1, 8)],
-                         ["가업체", "햄류", "0012345", "스팸클래식", None, None, "1.81kg"])
-        self.assertAlmostEqual(sheet["H5"].value, 110)
-        self.assertAlmostEqual(sheet["I5"].value, 110)
-        self.assertAlmostEqual(sheet["H3"].value, 110)
+                          "MAS판매가", "단위", "수량", "규격", "누계", "7월"])
+        self.assertEqual([sheet.cell(5, c).value for c in range(1, 10)],
+                         ["가업체", "햄류", "0012345", "스팸클래식", None, None, None, None, "1.81kg"])
+        self.assertAlmostEqual(sheet["J5"].value, 110)
+        self.assertAlmostEqual(sheet["K5"].value, 110)
+        self.assertAlmostEqual(sheet["J3"].value, 110)
         source = book["식품원천내역"]
         headers = [cell.value for cell in source[1]]
         gross = sum(int(str(row[headers.index("incdecAmt")] if row[headers.index("incdecAmt")] not in (None, "")
                             else row[headers.index("prdctAmt")])) for row in list(source.values)[1:])
-        self.assertAlmostEqual(sheet["H3"].value * 1.1, gross)
+        self.assertAlmostEqual(sheet["J3"].value * 1.1, gross)
 
     def test_multiple_months_zero_month_sorting_and_totals(self):
         rows = [self.row("2026-01-10", 110), self.row("2026-03-10", 220),
@@ -77,18 +77,18 @@ class MonthlyCleanSalesTest(unittest.TestCase):
         self.populate("20260101", "20260331", rows)
         book = self.workbook("20260101", "20260331")
         sheet = book["월별정제매출"]
-        self.assertEqual([sheet.cell(4, c).value for c in range(9, 12)], ["1월", "2월", "3월"])
+        self.assertEqual([sheet.cell(4, c).value for c in range(11, 14)], ["1월", "2월", "3월"])
         self.assertEqual(sheet["A5"].value, "가업체")
         self.assertEqual(sheet["A6"].value, "나업체")
-        self.assertEqual(sheet["J5"].value, 0)
-        self.assertEqual(sheet["J6"].value, 0)
-        self.assertAlmostEqual(sheet["H5"].value, 280)
-        self.assertAlmostEqual(sheet["H6"].value, 50)
-        self.assertAlmostEqual(sheet["H3"].value, 330)
+        self.assertEqual(sheet["L5"].value, 0)
+        self.assertEqual(sheet["L6"].value, 0)
+        self.assertAlmostEqual(sheet["J5"].value, 280)
+        self.assertAlmostEqual(sheet["J6"].value, 50)
+        self.assertAlmostEqual(sheet["J3"].value, 330)
         for row in (3, 5, 6):
-            self.assertAlmostEqual(sheet.cell(row, 8).value,
-                                   sum(sheet.cell(row, col).value for col in range(9, 12)))
-        self.assertAlmostEqual(sheet["H3"].value * 1.1, sum(x["incdecAmt"] for x in rows))
+            self.assertAlmostEqual(sheet.cell(row, 10).value,
+                                   sum(sheet.cell(row, col).value for col in range(11, 14)))
+        self.assertAlmostEqual(sheet["J3"].value * 1.1, sum(x["incdecAmt"] for x in rows))
 
     def test_cross_year_and_filters(self):
         rows = [self.row("2025-12-10", 110), self.row("2026-01-10", 220),
@@ -97,13 +97,13 @@ class MonthlyCleanSalesTest(unittest.TestCase):
         self.populate("20251201", "20260228", rows)
         book = self.workbook("20251201", "20260228", company="가업체", product="스팸")
         sheet = book["월별정제매출"]
-        self.assertEqual([sheet.cell(4, col).value for col in range(9, 12)],
+        self.assertEqual([sheet.cell(4, col).value for col in range(11, 14)],
                          ["2025-12", "2026-01", "2026-02"])
         self.assertEqual(sheet.max_row, 5)
-        self.assertAlmostEqual(sheet["H5"].value, 300)
-        self.assertEqual(sheet["K5"].value, 0)
+        self.assertAlmostEqual(sheet["J5"].value, 300)
+        self.assertEqual(sheet["M5"].value, 0)
         self.assertEqual(book["식품원천내역"].max_row, 3)
-        self.assertAlmostEqual(sheet["H3"].value * 1.1, 330)
+        self.assertAlmostEqual(sheet["J3"].value * 1.1, 330)
 
     def test_latest_item_price_is_mapped_with_vat_excluded_price(self):
         rows = [self.row("2026-07-01", 110, prdctUprc="11,000"),
@@ -113,9 +113,21 @@ class MonthlyCleanSalesTest(unittest.TestCase):
         sheet = self.workbook("20260701", "20260731")["월별정제매출"]
         self.assertAlmostEqual(sheet["E5"].value, 12000)
         self.assertEqual(sheet["F5"].value, 13200)
-        self.assertEqual(sheet["G5"].value, "1.81kg")
-        self.assertAlmostEqual(sheet["H5"].value, 600)
-        self.assertAlmostEqual(sheet["I5"].value, 600)
+        self.assertEqual(sheet["I5"].value, "1.81kg")
+        self.assertAlmostEqual(sheet["J5"].value, 600)
+        self.assertAlmostEqual(sheet["K5"].value, 600)
+
+    def test_unit_and_quantity_are_mapped_and_quantity_is_summed(self):
+        rows = [self.row("2026-07-01", 110, prdctUnit="박스", prdctQty="1,200"),
+                self.row("2026-07-15", 220, prdctUnit="팩", prdctQty="2.5"),
+                self.row("2026-07-15", 330, prdctUnit="", prdctQty=None),
+                self.row("2026-07-20", 110, vendor="나업체", prdctUnit="kg", prdctQty="7")]
+        self.populate("20260701", "20260731", rows)
+        sheet = self.workbook("20260701", "20260731")["월별정제매출"]
+        self.assertEqual(sheet["G5"].value, "팩")
+        self.assertEqual(sheet["H5"].value, 1202.5)
+        self.assertEqual(sheet["G6"].value, "kg")
+        self.assertEqual(sheet["H6"].value, 7)
 
     def test_product_and_specification_with_internal_commas(self):
         self.assertEqual(split_product_spec("햄류, 씨제이제일제당, 스팸클래식, 1.81kg"),
@@ -132,7 +144,7 @@ class MonthlyCleanSalesTest(unittest.TestCase):
         self.populate("20260701", "20260731", rows)
         sheet = self.workbook("20260701", "20260731")["월별정제매출"]
         self.assertEqual(sheet["D5"].value, "스팸, 클래식")
-        self.assertEqual(sheet["G5"].value, "1kg, 냉장")
+        self.assertEqual(sheet["I5"].value, "1kg, 냉장")
 
     def test_incomplete_period_blocks_download(self):
         with self.assertRaises(HTTPException) as caught:
