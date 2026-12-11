@@ -116,11 +116,12 @@ def sync_dashboard_cache(
     endDate: Optional[str] = Query(None, pattern=r"^\d{8}$", description="동기화 종료일 (YYYYMMDD)"),
     category: str = Query("", max_length=100),
     step: bool = Query(False, description="한 페이지 처리 후 진행 상태 반환"),
-    force: bool = Query(False),
+    force: Optional[bool] = Query(None, description="재수집 여부. 전체 실행은 기본 재수집, 단계 실행은 첫 호출에 true 지정"),
     db: Session = Depends(get_db),
 ):
     start, end = _resolve_period_inputs(startMonth, endMonth, startDate, endDate)
-    return _sync_collection(db, DELIVERIES, start, end, category, step, force)
+    return _sync_collection(db, DELIVERIES, start, end, category, step,
+                            force if force is not None else not step)
 
 
 def _sync_collection(db, source, start, end, category, step, force):

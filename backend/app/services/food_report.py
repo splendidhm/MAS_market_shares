@@ -160,6 +160,20 @@ def sync_step(db, start, end, category, limit, refresh=False, *, source=DELIVERI
             batch.scanned += len(rows)
             batch.expected = total
             batch.complete = int(batch.scanned == total)
+            if batch.complete and source == DELIVERIES:
+                # Keep the old snapshot readable until the replacement and its
+                # final page are committed together. Do not remove wider batches
+                # that may still serve dates outside this exact window.
+                old_ids = [old_id for (old_id,) in db.query(batch_model.id).filter(
+                    batch_model.start == a, batch_model.end == b,
+                    batch_model.scope == category, batch_model.complete == 1,
+                    batch_model.id != batch.id,
+                ).all()]
+                if old_ids:
+                    db.query(page_model).filter(page_model.batch_id.in_(old_ids)).delete(
+                        synchronize_session=False)
+                    db.query(batch_model).filter(batch_model.id.in_(old_ids)).delete(
+                        synchronize_session=False)
             db.commit()
             return {
                 "complete": bool(batch.complete and idx == len(periods)-1),

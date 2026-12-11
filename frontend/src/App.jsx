@@ -159,7 +159,7 @@ export default function App() {
     try {
       let result;
       do {
-        result = await syncDashboardCache({...filters, refresh: !result && filters.refresh});
+        result = await syncDashboardCache({...filters, refresh: !result});
         setProgress(result.progress);
       } while (!result.complete);
       await loadUsage();
@@ -202,7 +202,7 @@ export default function App() {
             {" · "}남은 호출: {usage.remaining_calls}
           </div>
 
-          <fieldset disabled={syncing || loading}><Filters
+          <fieldset disabled={syncing || loading}><Filters showRefresh={false}
             categoriesFound={categories}
             filters={filters}
             setFilters={setFilters}

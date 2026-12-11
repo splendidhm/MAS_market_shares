@@ -18,7 +18,7 @@ function setPeriod(prev, period, value) {
 }
 
 export default function Filters({ categoriesFound, filters, setFilters, onSearch, onExcel, onSync,
-  companyLabel = "납품업체 검색", productLabel = "제품명 검색" }) {
+  companyLabel = "납품업체 검색", productLabel = "제품명 검색", showRefresh = true }) {
   return (
     <div className="bg-white border border-brand-200 rounded-xl p-4 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -35,7 +35,7 @@ export default function Filters({ categoriesFound, filters, setFilters, onSearch
           onChange={e => setFilters(setPeriod(filters, "month", filters.start_date.slice(0,5) + e.target.value))}>
           {Array.from({length: 12}, (_, i) => String(i+1).padStart(2,"0")).map(m => <option key={m} value={m}>{Number(m)}월</option>)}
         </select></label>}
-        <label><input type="checkbox" checked={Boolean(filters.refresh)} onChange={e => setFilters(prev => ({...prev, refresh: e.target.checked}))}/> 완료 자료도 다시 수집</label>
+        {showRefresh && <label><input type="checkbox" checked={Boolean(filters.refresh)} onChange={e => setFilters(prev => ({...prev, refresh: e.target.checked}))}/> 완료 자료도 다시 수집</label>}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
         <input
