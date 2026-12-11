@@ -1,0 +1,46 @@
+name: Monthly MAS database sync
+
+on:
+  schedule:
+    # 09:17 on the 15th in Korea (UTC+9).
+    - cron: '17 0 15 * *'
+  workflow_dispatch:
+    inputs:
+      target_month:
+        description: 'Month to refresh (YYYY-MM); leave blank for the previous Korean month'
+        required: false
+        type: string
+      source:
+        description: 'Data to refresh'
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - sales
+          - registrations
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monthly-mas-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test sync runner
+        run: python -m unittest discover -s scripts -p 'test_*.py'
+      - name: Refresh sales and registrations
+        env:
+          MAS_PASSWORD: ${{ secrets.MAS_PASSWORD }}
+          TARGET_MONTH: ${{ inputs.target_month }}
+          SYNC_SOURCE: ${{ inputs.source || 'all' }}
+        run: python scripts/monthly_sync.py

@@ -1,5 +1,13 @@
 # MAS_market_shares 인수인계
 
+## 매월 15일 자동 동기화
+
+- GitHub Actions `.github/workflows/monthly-sync.yml`이 매월 15일 한국시간 09:17에 실행되어 직전 달 전체의 매출과 품목등록을 순서대로 재수집한다. PC가 꺼져 있어도 Render의 운영 API를 페이지별로 호출한다.
+- 저장소의 Actions 비밀값 `MAS_PASSWORD`에 Render 웹 로그인 비밀번호를 설정해야 한다. 비밀번호를 저장소 파일이나 로그에 기록하지 않는다. 설정하지 않으면 작업은 명확한 오류와 함께 중단된다.
+- Actions의 `Run workflow`에서 `target_month`(YYYY-MM)와 `source`(all/sales/registrations)를 지정해 수동 재실행할 수 있다. 일일 900회 한도 또는 영구 오류에 도달하면 자동으로 다음 날 재개하지 않는다. 다음 날 같은 월·데이터를 수동 실행하면 미완료 배치에서 이어받는다.
+- 예약 워크플로는 GitHub 기본 브랜치 `master`에 있어야 한다. Render 운영 앱은 `feature/db-resync-20261211`의 커밋 `5f94b33`을 수동 배포한 상태이며 자동 배포는 꺼져 있다. 워크플로 파일을 `master`에 추가해도 운영 앱 버전은 바뀌지 않는다.
+- 공개 저장소가 60일간 비활성 상태이면 GitHub가 예약 실행을 중지할 수 있다. Actions 실행 내역을 확인하고 필요한 경우 다시 활성화한다.
+
 ## 2026-12-09 매출 엑셀 단위·수량 추가
 
 - 매출 엑셀 `월별정제매출` 시트의 `MAS판매가` 오른쪽에 `단위`, `수량` 열을 추가했다. 원천 필드는 각각 `prdctUnit`, `prdctQty`다.
